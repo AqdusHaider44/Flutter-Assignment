@@ -1,29 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'services/local_storage_service.dart';
+import 'services/course_api_service.dart';
+import 'repositories/course_repository.dart';
+import 'controllers/course_controller.dart';
+import 'screens/course_list_screen.dart';
 
-import 'screens/login_screen.dart';
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  final localService = LocalStorageService();
+  await localService.init();
 
-void main() {
-  runApp(const StudentPortalApp());
+  final apiService = CourseApiService();
+  final repository = CourseRepository(apiService, localService);
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => CourseController(repository)..loadCourses()),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
-class StudentPortalApp extends StatelessWidget {
-  const StudentPortalApp({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Student Portal',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(
-          floatingLabelBehavior: FloatingLabelBehavior.auto,
-        ),
-      ),
-      // LoginScreen checks for a persisted "remember me" session on start
-      // and auto-navigates to the Dashboard if one is found.
-      home: const LoginScreen(),
+      title: 'Student Portal',
+      home: const CourseListScreen(),
     );
   }
 }

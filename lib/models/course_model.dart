@@ -1,65 +1,26 @@
-/// Data model representing a "Course" for the CRUD feature.
-///
-/// JSONPlaceholder (https://jsonplaceholder.typicode.com/guide) does not
-/// expose a dedicated "courses" resource, so — as is the standard
-/// approach when using this API for practice — the `/posts` resource is
-/// reused and re-labelled for our domain:
-///
-///   JSONPlaceholder `Post` field  ->  Course field
-///   ----------------------------------------------
-///   id                            ->  id
-///   userId                        ->  instructorId
-///   title                         ->  title
-///   body                          ->  description
-///
-/// This keeps the request/response shape identical to what the API
-/// guide documents for GET/POST/PUT/DELETE on `/posts`, while still
-/// presenting meaningful "course" data in the UI.
-class Course {
-  final int? id;
-  final int instructorId;
-  final String title;
-  final String description;
+import '../models/course_model.dart';
+import '../services/course_api_service.dart';
+import '../services/local_storage_service.dart';
 
-  const Course({
-    this.id,
-    required this.instructorId,
-    required this.title,
-    required this.description,
-  });
+class CourseRepository {
+  final CourseApiService _apiService;
+  final LocalStorageService _localService;
 
-  /// Builds a [Course] from a JSONPlaceholder `/posts` JSON object.
-  factory Course.fromJson(Map<String, dynamic> json) {
-    return Course(
-      id: json['id'] as int?,
-      instructorId: (json['userId'] as int?) ?? 1,
-      title: (json['title'] as String?) ?? '',
-      description: (json['body'] as String?) ?? '',
-    );
+  CourseRepository(this._apiService, this._localService);
+
+  Future<List<Course>> getCourses() async {
+    try {
+      final remoteCourses = await _apiService.fetchCourses();
+      await _localService.cacheCourses(remoteCourses);
+      return remoteCourses;
+    } catch (e) {
+      final localData = _localService.getCachedCourses();
+      if (localData.isNotEmpty) return localData;
+      rethrow;
+    }
   }
 
-  /// Converts this [Course] into the JSON body expected by
-  /// JSONPlaceholder's `/posts` POST and PUT endpoints.
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'userId': instructorId,
-      'title': title,
-      'body': description,
-    };
-  }
-
-  Course copyWith({
-    int? id,
-    int? instructorId,
-    String? title,
-    String? description,
-  }) {
-    return Course(
-      id: id ?? this.id,
-      instructorId: instructorId ?? this.instructorId,
-      title: title ?? this.title,
-      description: description ?? this.description,
-    );
-  }
+  Future<void> createCourse(Course course) async => await _apiService.postCourse(course);
+  Future<void> updateCourse(Course course) async => await _apiService.putCourse(course);
+  Future<void> deleteCourse(String id) async => await _apiService.deleteCourse(id);
 }
